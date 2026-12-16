@@ -5,7 +5,7 @@
 <title>Expenses</title>
 <!-- A small imitation of an Appian site, used only to test the library.
      It copies the patterns that matter: labels linked by aria-labelledby,
-     a custom dropdown with role=combobox/option, aria-busy while saving. -->
+     a custom dropdown with role=combobox/option, and a loading bar while saving. -->
 <style>
   body { font-family: sans-serif; margin: 2rem; }
   [hidden] { display: none !important; }
@@ -22,7 +22,9 @@
 
 <main id="page-requests">
   <h1>Requests</h1>
-  <button type="button" id="new">New request</button>
+  <!-- Like Appian 26.9: the action's description is part of the button's name. -->
+  <button type="button" id="new">New request <span class="desc">Action to create a new Expense Request</span></button>
+  <button type="button" id="decoy">New requestor</button>
   <table><tbody id="rows"><tr><td>Taxi to airport</td><td>32.00</td></tr></tbody></table>
 </main>
 <main id="page-reports" hidden><h1>Reports</h1></main>
@@ -69,10 +71,15 @@
   for (const opt of document.querySelectorAll('[role=option]')) {
     opt.onclick = () => { $('f-cat').textContent = opt.textContent; $('cat-list').hidden = true; };
   }
+  $('decoy').onclick = () => { document.title = 'WRONG BUTTON'; };
   $('later').onclick = () => { document.title = 'WRONG BUTTON'; };
   $('submit').onclick = () => {
     const form = $('form');
-    form.setAttribute('aria-busy', 'true');            // Appian shows its busy indicator
+    // Like Appian 26.9: a loading bar appears at the top while it saves.
+    const bar = document.createElement('div');
+    bar.className = 'LoadingBar---nprogress LoadingBar---bar_background';
+    bar.innerHTML = '<div class="bar LoadingBar---loading_bar" style="height:3px;background:#1d5fa5"></div>';
+    document.body.prepend(bar);
     setTimeout(() => {
       const row = document.createElement('tr');
       row.innerHTML = '<td></td><td></td><td></td>';
@@ -80,7 +87,7 @@
       row.children[1].textContent = $('f-amount').value;
       row.children[2].textContent = $('f-cat').textContent;
       $('rows').appendChild(row);
-      form.setAttribute('aria-busy', 'false');
+      bar.remove();
       form.hidden = true;
     }, 800);
   };

@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test';
 
 /**
- * Selectors that mean "Appian is still working". Appian marks busy regions with
- * aria-busy; add your own with `appian(page, { busySelectors: [...] })` if your
- * version shows a different indicator.
+ * Selectors that mean "Appian is still working". Checked on Appian 26.9:
+ * while a form saves or a dialog loads, Appian shows a loading bar at the top
+ * of the page (LoadingBar---loading_bar). aria-busy is kept for other versions.
+ * Add your own with `appian(page, { busySelectors: [...] })` if yours differs.
  */
-export const DEFAULT_BUSY_SELECTORS = ['[aria-busy="true"]'];
+export const DEFAULT_BUSY_SELECTORS = ['[class*="LoadingBar---loading_bar"]', '[aria-busy="true"]'];
 
 export interface WaitOptions {
   busySelectors?: string[];

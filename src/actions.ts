@@ -12,6 +12,16 @@ export class AppianNotFoundError extends Error {
   }
 }
 
+/** Escape text for use in a regular expression. */
+const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Matches a name exactly, or the name followed by more words. Appian adds an
+ * action's description to its button name ("New request Action to create a…"),
+ * but "New request" must still never match "New requestor".
+ */
+const startsWithName = (name: string) => new RegExp(`^\\s*${escapeRe(name)}(\\s|$)`, 'i');
+
 /** Return the first locator that matches exactly one visible element, or null. */
 async function firstVisible(candidates: Locator[]): Promise<Locator | null> {
   for (const candidate of candidates) {
@@ -100,6 +110,9 @@ export function appian(page: Page, options: AppianOptions = {}) {
         page.getByRole('button', { name, exact: true }),
         page.getByRole('link', { name, exact: true }),
         page.getByRole('menuitem', { name, exact: true }),
+        // Record list actions: Appian appends the action's description to the name.
+        page.getByRole('button', { name: startsWithName(name) }),
+        page.getByRole('link', { name: startsWithName(name) }),
       ]);
       if (!action) throw new AppianNotFoundError('an action called', name, await visibleNames(page, 'buttons'));
       await action.click();

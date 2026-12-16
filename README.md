@@ -61,7 +61,7 @@ const ap = appian(page, { busySelectors: ['[aria-busy="true"]', '.my-loading-spi
 
 1. Build the sample app below in your own environment (a free [Appian Community Edition](https://community.appian.com/p/community-edition) works).
 2. Create a separate Appian user for tests.
-3. Copy `.env.example` to `.env` and fill in `APPIAN_URL`, `APPIAN_USER` and `APPIAN_PASSWORD`. `.env` is git-ignored; never put passwords in code.
+3. Copy `.env.example` to `.env` and fill in `APPIAN_URL`, `APPIAN_USER`, `APPIAN_PASSWORD` and `APPIAN_SITE` (your site's web address identifier). `.env` is git-ignored; never put passwords in code.
 4. Run:
 
    ```bash
@@ -76,19 +76,27 @@ const ap = appian(page, { busySelectors: ['[aria-busy="true"]', '.my-loading-spi
 
 - Record type **Expense Request** with fields Title (text), Amount (number), Category (text) and Status (text)
 - Action **New request**: a form with Title, Amount, a Category dropdown (Meals, Travel, Supplies) and a Submit button
-- Site **Expenses** (URL stub `expenses`) with a page **Requests** that lists the records
+- Site **Expenses** with a Record List page **Requests** for that record type. The record list shows the **New request** button.
+
+On a shared Community Edition environment, site addresses must be unique, so use something like `yourprefix-expenses` and set `APPIAN_SITE` to match.
+
+Quickest way to build it (about 20 minutes): create the record type with **New Data Model** and the four fields, use **Actions > Generate Record Actions > Create** for the form and process, rename the action to "New request", turn the Category text field into a dropdown, and add the site with one **Record List** page.
 
 ## How Appian renders (notes for contributors)
 
-Checked with `npx playwright codegen` against Appian version: _to be filled in_.
+Checked against Appian 26.9 (Community Edition, December 2026) with the sample app.
 
 | Component | How Playwright sees it |
 | --- | --- |
-| Text and number fields | _to be filled in_ |
-| Dropdown and its options | _to be filled in_ |
-| Buttons | _to be filled in_ |
-| Site pages (tabs or links) | _to be filled in_ |
-| Busy indicator | _to be filled in_ |
+| Text and decimal fields | `textbox` named by its label ("Title", "Amount"), so `getByLabel` works |
+| Dropdown | a `div` with role `combobox`, labelled through `aria-labelledby` ("Category") |
+| Dropdown options | `li` elements with role `option` and the option text; the placeholder is an option too |
+| Form buttons | plain `<button>` with its text ("Submit", "Cancel") |
+| Record list actions | `button` whose name is the action name **plus its description**, e.g. "New request Action to create a new Expense Request". `startAction` matches the start of the name |
+| Action forms | open in a `dialog` named after the action |
+| Site pages | with a single page, Appian hides the page name in the header, so call `goToSite(site)` without a page |
+| Busy indicator | no `aria-busy`; a loading bar `div.LoadingBar---loading_bar` appears at the top while Appian works |
+| After submit | the dialog closes and the list refreshes on `/suite/sites/<site>/page/<page>/view/all` |
 
 ## Developing the library
 
@@ -97,7 +105,7 @@ The library's own tests run against a small fake Appian page in `tests/fake-appi
 ```bash
 npm install
 npx playwright install chromium
-npm test          # 8 tests against the fake page
+npm test          # 9 tests against the fake page
 npm run typecheck
 npm run build     # compiles to dist/
 ```

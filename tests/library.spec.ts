@@ -36,6 +36,14 @@ test('exact names: "Submit" never clicks "Submit later"', async ({ page }) => {
   expect(await page.title()).not.toBe('WRONG BUTTON');
 });
 
+test('startAction finds an action whose name includes its description, but not a longer name', async ({ page }) => {
+  const ap = appian(page);
+  await ap.goToSite('expenses');
+  await ap.startAction('New request');
+  await expect(page.getByRole('heading', { name: 'New request' })).toBeVisible();
+  expect(await page.title()).not.toBe('WRONG BUTTON'); // "New requestor" was not clicked
+});
+
 test('goToSite switches to the named page', async ({ page }) => {
   const ap = appian(page);
   await ap.goToSite('expenses', 'Reports');
