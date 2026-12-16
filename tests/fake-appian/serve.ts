@@ -12,7 +12,16 @@ export async function serveFakeAppian(page: Page) {
     const signedIn = ((await route.request().allHeaders())['cookie'] ?? '').includes('appian=1');
     if (url.pathname === '/suite/' || url.pathname === '/suite') {
       // Like Appian: show the sign-in page until you are signed in.
-      return route.fulfill({ contentType: 'text/html', body: html(signedIn ? 'site.html' : 'login.html') });
+      if (signedIn) return route.fulfill({ contentType: 'text/html', body: html('site.html') });
+      // Like Appian with an expired session: an Appian page loads first and only
+      // then redirects to the sign-in page.
+      return route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>Appian</title><p>Loading…</p><script>setTimeout(() => location.replace("/suite/portal/login.jsp"), 1200)</script>',
+      });
+    }
+    if (url.pathname === '/suite/portal/login.jsp') {
+      return route.fulfill({ contentType: 'text/html', body: html('login.html') });
     }
     if (url.pathname.startsWith('/suite/sites/expenses')) {
       return route.fulfill({ contentType: 'text/html', body: html('site.html') });

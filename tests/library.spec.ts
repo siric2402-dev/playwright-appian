@@ -127,3 +127,10 @@ test('when Submit does not save, the error says which field Appian rejected', as
   expect(error.message).toContain('Fields marked invalid: Title');
   expect(error.message).toContain('A value is required');
 });
+
+test('isSignedIn is not fooled by an Appian page that redirects to sign-in a moment later', async ({ page }) => {
+  // No session: /suite/ first shows an Appian page, then redirects to the sign-in page after 1.2 s.
+  const started = Date.now();
+  expect(await isSignedIn(page)).toBe(false);
+  expect(Date.now() - started).toBeLessThan(10_000);
+});
