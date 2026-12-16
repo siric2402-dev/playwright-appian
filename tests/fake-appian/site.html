@@ -25,7 +25,7 @@
   <!-- Like Appian 26.9: the action's description is part of the button's name. -->
   <button type="button" id="new">New request <span class="desc">Action to create a new Expense Request</span></button>
   <button type="button" id="decoy">New requestor</button>
-  <table><tbody id="rows"><tr><td>Taxi to airport</td><td>32.00</td></tr></tbody></table>
+  <table><thead><tr><th><button type="button" aria-label="Title">Title</button></th><th>Amount</th><th>Category</th></tr></thead><tbody id="rows"><tr><td>Taxi to airport</td><td>32.00</td></tr></tbody></table>
 </main>
 <main id="page-reports" hidden><h1>Reports</h1></main>
 
@@ -62,7 +62,8 @@
   };
   $('tab-requests').onclick = () => show('requests');
   $('tab-reports').onclick = () => show('reports');
-  $('new').onclick = () => { $('form').hidden = false; };
+  // Like Appian: the action's form opens after a short loading delay.
+  $('new').onclick = () => { setTimeout(() => { $('form').hidden = false; }, 700); };
   $('f-cat').onclick = () => {
     const list = $('cat-list');
     list.hidden = !list.hidden;

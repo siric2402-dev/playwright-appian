@@ -1,7 +1,16 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { waitForAppian, type WaitOptions } from './waits';
 
-export interface AppianOptions extends WaitOptions {}
+export interface AppianOptions extends WaitOptions {
+  /**
+   * How long to keep looking for a field, button or option before failing, in ms.
+   * Appian forms often load after a spinner, so a single look is not enough.
+   * Default 10000.
+   */
+  findTimeout?: number;
+}
+
+const DEFAULT_FIND_TIMEOUT = 10_000;
 
 /** Thrown when a label, button or option can't be found. Lists what is on screen instead. */
 export class AppianNotFoundError extends Error {
@@ -22,8 +31,18 @@ const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  */
 const startsWithName = (name: string) => new RegExp(`^\\s*${escapeRe(name)}(\\s|$)`, 'i');
 
-/** Return the first locator that matches exactly one visible element, or null. */
-async function firstVisible(candidates: Locator[]): Promise<Locator | null> {
+/**
+ * Keep looking (up to `timeout` ms) until one of the candidates is visible, then
+ * return the first candidate, in order, that has a visible match. Null if none
+ * appears in time. Candidates are tried in order, so put the strictest first.
+ */
+async function firstVisible(timeout: number, candidates: Locator[]): Promise<Locator | null> {
+  const anyOf = candidates.map((c) => c.filter({ visible: true })).reduce((a, b) => a.or(b));
+  try {
+    await anyOf.first().waitFor({ state: 'visible', timeout });
+  } catch {
+    return null;
+  }
   for (const candidate of candidates) {
     const visible = candidate.filter({ visible: true });
     if ((await visible.count()) > 0) return visible.first();
@@ -63,11 +82,14 @@ async function visibleNames(page: Page, kind: 'labels' | 'buttons' | 'options'):
   return [...new Set(texts)].slice(0, 25);
 }
 
-async function findField(page: Page, label: string): Promise<Locator> {
-  const field = await firstVisible([
-    page.getByLabel(label, { exact: true }),
+async function findField(page: Page, label: string, timeout: number): Promise<Locator> {
+  // Only real input controls count, so a column header or button that happens
+  // to be called "Title" is never mistaken for the Title field.
+  const inputs = page.locator('input:not([type=hidden]), textarea, [role="textbox"], [role="spinbutton"]');
+  const field = await firstVisible(timeout, [
     page.getByRole('textbox', { name: label, exact: true }),
     page.getByRole('spinbutton', { name: label, exact: true }),
+    page.getByLabel(label, { exact: true }).and(inputs),
   ]);
   if (!field) throw new AppianNotFoundError('a field labelled', label, await visibleNames(page, 'labels'));
   return field;
@@ -80,6 +102,7 @@ async function findField(page: Page, label: string): Promise<Locator> {
  */
 export function appian(page: Page, options: AppianOptions = {}) {
   const settle = () => waitForAppian(page, options);
+  const findTimeout = options.findTimeout ?? DEFAULT_FIND_TIMEOUT;
 
   return {
     page,
@@ -93,7 +116,7 @@ export function appian(page: Page, options: AppianOptions = {}) {
       await page.goto(`/suite/sites/${encodeURIComponent(site)}`);
       await settle();
       if (pageName) {
-        const nav = await firstVisible([
+        const nav = await firstVisible(findTimeout, [
           page.getByRole('tab', { name: pageName, exact: true }),
           page.getByRole('link', { name: pageName, exact: true }),
           page.getByRole('button', { name: pageName, exact: true }),
@@ -106,7 +129,7 @@ export function appian(page: Page, options: AppianOptions = {}) {
 
     /** Click a site action, related action or record action by its name. */
     async startAction(name: string) {
-      const action = await firstVisible([
+      const action = await firstVisible(findTimeout, [
         page.getByRole('button', { name, exact: true }),
         page.getByRole('link', { name, exact: true }),
         page.getByRole('menuitem', { name, exact: true }),
@@ -121,7 +144,7 @@ export function appian(page: Page, options: AppianOptions = {}) {
 
     /** Type into a text, number or paragraph field, found by its label. */
     async fillField(label: string, value: string) {
-      const field = await findField(page, label);
+      const field = await findField(page, label, findTimeout);
       await field.fill(value);
       // Appian validates and saves a field's value when it loses focus.
       await field.blur();
@@ -130,7 +153,7 @@ export function appian(page: Page, options: AppianOptions = {}) {
 
     /** Open a dropdown by its label and pick an option by its text. */
     async selectDropdown(label: string, option: string) {
-      const trigger = await firstVisible([
+      const trigger = await firstVisible(findTimeout, [
         page.getByRole('combobox', { name: label, exact: true }),
         page.getByRole('button', { name: label, exact: true }),
         page.getByLabel(label, { exact: true }),
@@ -142,7 +165,11 @@ export function appian(page: Page, options: AppianOptions = {}) {
       } else {
         await trigger.click();
         const choice = page.getByRole('option', { name: option, exact: true }).filter({ visible: true });
-        if ((await choice.count()) === 0) {
+        const appeared = await choice
+          .first()
+          .waitFor({ state: 'visible', timeout: findTimeout })
+          .then(() => true, () => false);
+        if (!appeared) {
           throw new AppianNotFoundError(`an option in "${label}" called`, option, await visibleNames(page, 'options'));
         }
         await choice.first().click();
@@ -152,7 +179,7 @@ export function appian(page: Page, options: AppianOptions = {}) {
 
     /** Click a button by its exact text, then wait for Appian to finish. */
     async clickButton(name: string) {
-      const button = await firstVisible([page.getByRole('button', { name, exact: true })]);
+      const button = await firstVisible(findTimeout, [page.getByRole('button', { name, exact: true })]);
       if (!button) throw new AppianNotFoundError('a button called', name, await visibleNames(page, 'buttons'));
       await button.click();
       await settle();

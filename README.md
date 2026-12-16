@@ -53,6 +53,8 @@ How it behaves:
     - Category
   ```
 
+- **Patient, not slow:** each action keeps looking for its field, button or option for up to 10 seconds, because Appian forms often appear after a loading spinner. It moves on the moment the element appears. Change the limit with `appian(page, { findTimeout: 20_000 })`.
+
 If your Appian version shows its busy state differently, add your own indicator:
 
 ```ts

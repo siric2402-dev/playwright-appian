@@ -64,7 +64,7 @@ test('goToSite switches to the named page', async ({ page }) => {
 });
 
 test('a missing label gives one clear error listing what is on screen', async ({ page }) => {
-  const ap = appian(page);
+  const ap = appian(page, { findTimeout: 2_000 });
   await ap.goToSite('expenses');
   await ap.startAction('New request');
   const error = await ap.fillField('Titel', 'typo').catch((e) => e);
@@ -76,7 +76,7 @@ test('a missing label gives one clear error listing what is on screen', async ({
 });
 
 test('a missing dropdown option lists the options that exist', async ({ page }) => {
-  const ap = appian(page);
+  const ap = appian(page, { findTimeout: 2_000 });
   await ap.goToSite('expenses');
   await ap.startAction('New request');
   const error = await ap.selectDropdown('Category', 'Fuel').catch((e) => e);
