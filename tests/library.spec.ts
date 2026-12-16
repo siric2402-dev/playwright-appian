@@ -114,3 +114,16 @@ test('isSignedIn is false on the sign-in page and true after signing in', async 
   await login(page, { username: 'tester', password: 'secret' });
   expect(await isSignedIn(page)).toBe(true);
 });
+
+test('when Submit does not save, the error says which field Appian rejected', async ({ page }) => {
+  const ap = appian(page, { findTimeout: 2_000 });
+  await ap.goToSite('expenses');
+  await ap.startAction('New request');
+  await ap.fillField('Amount', '10'); // Title left empty on purpose
+  await ap.clickButton('Submit');
+  const error = await ap.expectText('Never saved').catch((e) => e);
+  expect(error.message).toContain('Expected to see "Never saved"');
+  expect(error.message).toContain('Still open: New request');
+  expect(error.message).toContain('Fields marked invalid: Title');
+  expect(error.message).toContain('A value is required');
+});

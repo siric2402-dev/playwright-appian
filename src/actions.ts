@@ -82,6 +82,37 @@ async function visibleNames(page: Page, kind: 'labels' | 'buttons' | 'options'):
   return [...new Set(texts)].slice(0, 25);
 }
 
+/**
+ * A short description of what Appian is showing, for error messages: open
+ * dialogs, fields marked invalid, and validation or alert messages.
+ */
+async function describeScreen(page: Page): Promise<string> {
+  const info = await page
+    .evaluate(() => {
+      const seen = (el: Element) => {
+        const box = (el as HTMLElement).getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+      };
+      const nameOf = (el: Element) => {
+        const ids = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+        const byId = ids.map((id) => document.getElementById(id)?.textContent?.trim() ?? '').join(' ').trim();
+        return el.getAttribute('aria-label') || byId || (el as HTMLInputElement).labels?.[0]?.textContent?.trim() || '';
+      };
+      const text = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+      return {
+        dialogs: Array.from(document.querySelectorAll('[role="dialog"]')).filter(seen).map((d) => nameOf(d) || text(d.querySelector('h1,h2,h3') ?? d).slice(0, 60)),
+        invalid: Array.from(document.querySelectorAll('[aria-invalid="true"]')).filter(seen).map(nameOf).filter(Boolean),
+        messages: Array.from(document.querySelectorAll('[role="alert"]')).filter(seen).map(text).filter(Boolean),
+      };
+    })
+    .catch(() => ({ dialogs: [] as string[], invalid: [] as string[], messages: [] as string[] }));
+  const lines: string[] = [];
+  if (info.dialogs.length) lines.push(`Still open: ${info.dialogs.join(', ')}`);
+  if (info.invalid.length) lines.push(`Fields marked invalid: ${[...new Set(info.invalid)].join(', ')}`);
+  if (info.messages.length) lines.push(`Messages on screen: ${[...new Set(info.messages)].slice(0, 5).join(' | ')}`);
+  return lines.length ? lines.join('\n') : 'No open form, invalid field or message was found on the screen.';
+}
+
 async function findField(page: Page, label: string, timeout: number): Promise<Locator> {
   // Only real input controls count, so a column header or button that happens
   // to be called "Title" is never mistaken for the Title field.
@@ -188,9 +219,15 @@ export function appian(page: Page, options: AppianOptions = {}) {
     /** Check that some text is visible on the page. */
     async expectText(text: string, opts: { timeout?: number } = {}) {
       // Same patience as finding a field: Appian lists can take a few seconds to refresh.
-      await expect(page.getByText(text, { exact: false }).filter({ visible: true }).first()).toBeVisible({
-        timeout: opts.timeout ?? findTimeout,
-      });
+      try {
+        await expect(page.getByText(text, { exact: false }).filter({ visible: true }).first()).toBeVisible({
+          timeout: opts.timeout ?? findTimeout,
+        });
+      } catch (error) {
+        throw new Error(`Expected to see "${text}" on the page, but it did not appear.\n${await describeScreen(page)}`, {
+          cause: error,
+        });
+      }
     },
   };
 }

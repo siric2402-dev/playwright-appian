@@ -29,8 +29,8 @@
 </main>
 <main id="page-reports" hidden><h1>Reports</h1></main>
 
-<section id="form" hidden aria-busy="false">
-  <h2>New request</h2>
+<section id="form" hidden role="dialog" aria-labelledby="form-title">
+  <h2 id="form-title">New request</h2>
   <div class="field">
     <span id="lbl-title">Title</span>
     <input id="f-title" type="text" aria-labelledby="lbl-title">
@@ -76,6 +76,19 @@
   $('later').onclick = () => { document.title = 'WRONG BUTTON'; };
   $('submit').onclick = () => {
     const form = $('form');
+    // Like Appian: a required field that is empty is marked invalid and the form stays open.
+    const old = document.getElementById('title-error');
+    if (old) old.remove();
+    if (!$('f-title').value.trim()) {
+      $('f-title').setAttribute('aria-invalid', 'true');
+      const msg = document.createElement('div');
+      msg.id = 'title-error';
+      msg.setAttribute('role', 'alert');
+      msg.textContent = 'A value is required';
+      $('f-title').after(msg);
+      return;
+    }
+    $('f-title').removeAttribute('aria-invalid');
     // Like Appian 26.9: a loading bar appears at the top while it saves.
     const bar = document.createElement('div');
     bar.className = 'LoadingBar---nprogress LoadingBar---bar_background';
