@@ -87,7 +87,8 @@
       row.children[0].textContent = $('f-title').value;
       row.children[1].textContent = $('f-amount').value;
       row.children[2].textContent = $('f-cat').textContent;
-      $('rows').appendChild(row);
+      // Like Appian: the list refreshes a moment after the form closes.
+      setTimeout(() => $('rows').appendChild(row), 1500);
       // Like Appian: the bar fades out but stays in the page.
       bar.style.transition = 'opacity 200ms';
       bar.style.opacity = '0';

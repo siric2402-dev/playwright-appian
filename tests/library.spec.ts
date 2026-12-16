@@ -24,8 +24,11 @@ test('clickButton waits for Appian to finish instead of a fixed time', async ({ 
   await ap.startAction('New request');
   await ap.fillField('Title', 'Hotel');
   await ap.clickButton('Submit');
-  // The fake site takes 800 ms to save; right after clickButton the row must already be there.
-  await expect(page.getByRole('cell', { name: 'Hotel' })).toBeVisible({ timeout: 100 });
+  // The fake site takes 800 ms to save; right after clickButton the form must already be closed,
+  // without any fixed wait in the test.
+  await expect(page.getByRole('heading', { name: 'New request' })).toBeHidden({ timeout: 100 });
+  // The list refreshes 1.5 s later; expectText waits for it.
+  await appian(page).expectText('Hotel');
 });
 
 test('a faded-out loading bar left in the page does not block the next action', async ({ page }) => {

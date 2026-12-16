@@ -187,7 +187,10 @@ export function appian(page: Page, options: AppianOptions = {}) {
 
     /** Check that some text is visible on the page. */
     async expectText(text: string, opts: { timeout?: number } = {}) {
-      await expect(page.getByText(text, { exact: false }).filter({ visible: true }).first()).toBeVisible(opts);
+      // Same patience as finding a field: Appian lists can take a few seconds to refresh.
+      await expect(page.getByText(text, { exact: false }).filter({ visible: true }).first()).toBeVisible({
+        timeout: opts.timeout ?? findTimeout,
+      });
     },
   };
 }
