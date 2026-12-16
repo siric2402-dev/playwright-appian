@@ -87,7 +87,9 @@
       row.children[1].textContent = $('f-amount').value;
       row.children[2].textContent = $('f-cat').textContent;
       $('rows').appendChild(row);
-      bar.remove();
+      // Like Appian: the bar fades out but stays in the page.
+      bar.style.transition = 'opacity 200ms';
+      bar.style.opacity = '0';
       form.hidden = true;
     }, 800);
   };

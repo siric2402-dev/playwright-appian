@@ -28,6 +28,19 @@ test('clickButton waits for Appian to finish instead of a fixed time', async ({ 
   await expect(page.getByRole('cell', { name: 'Hotel' })).toBeVisible({ timeout: 100 });
 });
 
+test('a faded-out loading bar left in the page does not block the next action', async ({ page }) => {
+  const ap = appian(page);
+  await ap.goToSite('expenses');
+  await ap.startAction('New request');
+  await ap.fillField('Title', 'First');
+  await ap.clickButton('Submit');
+  // The bar is still in the page (opacity 0). The next actions must not wait for it.
+  await expect(page.locator('.LoadingBar---loading_bar')).toHaveCount(1);
+  const started = Date.now();
+  await ap.startAction('New request');
+  expect(Date.now() - started).toBeLessThan(5_000);
+});
+
 test('exact names: "Submit" never clicks "Submit later"', async ({ page }) => {
   const ap = appian(page);
   await ap.goToSite('expenses');
