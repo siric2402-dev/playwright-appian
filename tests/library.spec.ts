@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { appian, login, waitForManualLogin, isSignedIn, AppianNotFoundError } from '../src';
+import { appian, login, waitForManualLogin, isSignedIn, AppianNotFoundError, AppianErrorPage } from '../src';
 import { serveFakeAppian } from './fake-appian/serve';
 
 test.beforeEach(async ({ page }) => {
@@ -133,4 +133,15 @@ test('isSignedIn is not fooled by an Appian page that redirects to sign-in a mom
   const started = Date.now();
   expect(await isSignedIn(page)).toBe(false);
   expect(Date.now() - started).toBeLessThan(10_000);
+});
+
+test('goToSite stops at once with Appian\'s reason when it shows Access Denied', async ({ page }) => {
+  const ap = appian(page);
+  const started = Date.now();
+  const error = await ap.goToSite('someone-elses').catch((e) => e);
+  expect(error).toBeInstanceOf(AppianErrorPage);
+  expect(error.message).toContain('Access Denied');
+  expect(error.message).toContain("You don't have permission to view this page");
+  expect(error.message).toContain('not allowed to see this site');
+  expect(Date.now() - started).toBeLessThan(5_000);
 });

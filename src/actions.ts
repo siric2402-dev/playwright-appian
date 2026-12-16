@@ -13,6 +13,39 @@ export interface AppianOptions extends WaitOptions {
 const DEFAULT_FIND_TIMEOUT = 10_000;
 
 /** Thrown when a label, button or option can't be found. Lists what is on screen instead. */
+/**
+ * Appian showed an error page (such as "403 Access Denied") instead of the site.
+ * Thrown by goToSite so the test stops at once with the real reason.
+ */
+export class AppianErrorPage extends Error {
+  constructor(site: string, heading: string, detail: string, url: string) {
+    const hint = /denied|permission|403/i.test(heading + detail)
+      ? '\nThe signed-in user is not allowed to see this site. Check you signed in with the right account, ' +
+        'and that the site (and its sandbox or application) still exists and gives your account access.'
+      : /not found|404/i.test(heading + detail)
+        ? '\nCheck the site name: it is the part of the address after /suite/sites/.'
+        : '';
+    super(`Appian showed an error page instead of the site "${site}": ${heading}${detail ? ` (${detail})` : ''}\nAddress: ${url}${hint}`);
+    this.name = 'AppianErrorPage';
+  }
+}
+
+/** If Appian is showing one of its error pages, return its heading and message. */
+async function readErrorPage(page: Page): Promise<{ heading: string; detail: string } | null> {
+  return page
+    .evaluate(() => {
+      const title = document.title.trim();
+      const heading = (document.querySelector('h1,h2,[role="heading"]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const looksLikeError =
+        /^[45]\d\d\b/.test(title) || /^(access denied|page not found|site not found|something went wrong)/i.test(heading);
+      if (!looksLikeError) return null;
+      const body = (document.body?.innerText ?? '').replace(/\s+/g, ' ').trim();
+      const detail = body.replace(heading, '').replace(/^[45]\d\d\s*/, '').trim().slice(0, 120);
+      return { heading: heading || title, detail };
+    })
+    .catch(() => null);
+}
+
 export class AppianNotFoundError extends Error {
   constructor(what: string, name: string, available: string[]) {
     const list = available.length ? available.map((a) => `  - ${a}`).join('\n') : '  (none found)';
@@ -146,6 +179,8 @@ export function appian(page: Page, options: AppianOptions = {}) {
     async goToSite(site: string, pageName?: string) {
       await page.goto(`/suite/sites/${encodeURIComponent(site)}`);
       await settle();
+      const error = await readErrorPage(page);
+      if (error) throw new AppianErrorPage(site, error.heading, error.detail, page.url());
       if (pageName) {
         const nav = await firstVisible(findTimeout, [
           page.getByRole('tab', { name: pageName, exact: true }),

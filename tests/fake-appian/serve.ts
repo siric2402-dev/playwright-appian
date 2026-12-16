@@ -26,6 +26,14 @@ export async function serveFakeAppian(page: Page) {
     if (url.pathname.startsWith('/suite/sites/expenses')) {
       return route.fulfill({ contentType: 'text/html', body: html('site.html') });
     }
+    if (url.pathname.startsWith('/suite/sites/someone-elses')) {
+      // What Appian shows for a site your account may not open.
+      return route.fulfill({
+        status: 403,
+        contentType: 'text/html',
+        body: '<!doctype html><title>403 Access Denied</title><div><p>403</p><h1>Access Denied</h1><p>You don\'t have permission to view this page</p></div>',
+      });
+    }
     return route.fulfill({ status: 404, body: 'Not found' });
   });
 }

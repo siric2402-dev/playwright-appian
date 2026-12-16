@@ -114,7 +114,7 @@ The library's own tests run against a small fake Appian page in `tests/fake-appi
 ```bash
 npm install
 npx playwright install chromium
-npm test          # 12 tests against the fake page
+npm test   # 15 tests against the fake page
 npm run typecheck
 npm run build     # compiles to dist/
 ```
