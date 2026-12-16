@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { appian, login, AppianNotFoundError } from '../src';
+import { appian, login, waitForManualLogin, isSignedIn, AppianNotFoundError } from '../src';
 import { serveFakeAppian } from './fake-appian/serve';
 
 test.beforeEach(async ({ page }) => {
@@ -94,4 +94,20 @@ test('login signs in and lands on the site', async ({ page }) => {
 test('login without credentials explains what to set', async ({ page }) => {
   const error = await login(page, { username: '', password: '' }).catch((e) => e);
   expect(error.message).toContain('APPIAN_USER');
+});
+
+test('waitForManualLogin waits while a person signs in, then continues', async ({ page }) => {
+  const done = waitForManualLogin(page, { timeout: 15_000 });
+  // Play the person: fill in the sign-in form shown in the browser.
+  await page.getByLabel('Username').fill('tester');
+  await page.getByLabel('Password').fill('secret');
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await done;
+  await expect(page).toHaveURL(/\/suite\/sites\/expenses/);
+});
+
+test('isSignedIn is false on the sign-in page and true after signing in', async ({ page }) => {
+  expect(await isSignedIn(page)).toBe(false);
+  await login(page, { username: 'tester', password: 'secret' });
+  expect(await isSignedIn(page)).toBe(true);
 });

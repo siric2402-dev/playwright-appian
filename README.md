@@ -28,7 +28,9 @@ npm install -D playwright-appian
 
 | Action | What it does | Example |
 | --- | --- | --- |
-| `login(page, { username, password })` | Signs in. Use it once in a setup test and save the session | see `examples/auth.setup.ts` |
+| `login(page, { username, password })` | Signs in on a plain username/password page. Use it once in a setup test and save the session | see `examples/auth.setup.ts` |
+| `waitForManualLogin(page)` | Opens the sign-in page and waits while **you** sign in (Appian ID, verification email, single sign-on) | see `examples/auth.setup.ts` |
+| `isSignedIn(page)` | Checks whether a saved session still works | see `examples/auth.setup.ts` |
 | `goToSite(site, page?)` | Opens a site by its URL stub, then one of its pages by name | `ap.goToSite('expenses', 'Requests')` |
 | `startAction(name)` | Clicks a site, record or related action by name | `ap.startAction('New request')` |
 | `fillField(label, value)` | Types into a text, number or paragraph field by its label | `ap.fillField('Title', 'Team lunch')` |
@@ -60,9 +62,8 @@ const ap = appian(page, { busySelectors: ['[aria-busy="true"]', '.my-loading-spi
 ## Run the example against your Appian site
 
 1. Build the sample app below in your own environment (a free [Appian Community Edition](https://community.appian.com/p/community-edition) works).
-2. Create a separate Appian user for tests.
-3. Copy `.env.example` to `.env` and fill in `APPIAN_URL`, `APPIAN_USER`, `APPIAN_PASSWORD` and `APPIAN_SITE` (your site's web address identifier). `.env` is git-ignored; never put passwords in code.
-4. Run:
+2. Copy `.env.example` to `.env` and set `APPIAN_URL` and `APPIAN_SITE` (your site's web address identifier). `.env` is git-ignored.
+3. Run:
 
    ```bash
    npm install
@@ -70,7 +71,13 @@ const ap = appian(page, { busySelectors: ['[aria-busy="true"]', '.my-loading-spi
    npm run test:appian
    ```
 
-   The `setup` project signs in once and saves the session to `.auth/user.json`; the tests reuse it. Open the HTML report with `npx playwright show-report`.
+**Signing in.** The `setup` project makes sure there is a signed-in session in `.auth/user.json` (git-ignored) before the tests run:
+
+- If the saved session still works, it is reused and nothing opens.
+- If `.env` has `APPIAN_USER` and `APPIAN_PASSWORD`, it signs in with them. Use a separate test user, and only on sites with a plain username/password page.
+- Otherwise a browser window opens and you sign in yourself, including any verification email (Appian ID on Community Edition works this way). The session is then saved, and later runs skip this step until Appian's session expires.
+
+To force a fresh sign-in, delete the `.auth` folder. Open the HTML report with `npx playwright show-report`.
 
 ### Sample app
 
@@ -105,7 +112,7 @@ The library's own tests run against a small fake Appian page in `tests/fake-appi
 ```bash
 npm install
 npx playwright install chromium
-npm test          # 10 tests against the fake page
+npm test          # 12 tests against the fake page
 npm run typecheck
 npm run build     # compiles to dist/
 ```
