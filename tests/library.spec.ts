@@ -1,0 +1,76 @@
+import { test, expect } from '@playwright/test';
+import { appian, login, AppianNotFoundError } from '../src';
+import { serveFakeAppian } from './fake-appian/serve';
+
+test.beforeEach(async ({ page }) => {
+  await serveFakeAppian(page);
+});
+
+test('the Episode 1 test passes against the fake Appian site', async ({ page }) => {
+  const ap = appian(page);
+  await ap.goToSite('expenses', 'Requests');
+  await ap.startAction('New request');
+  await ap.fillField('Title', 'Team lunch');
+  await ap.fillField('Amount', '84.50');
+  await ap.selectDropdown('Category', 'Meals');
+  await ap.clickButton('Submit');
+  await ap.expectText('Team lunch');
+  await expect(page.getByRole('row').last()).toContainText('Meals');
+});
+
+test('clickButton waits for Appian to finish instead of a fixed time', async ({ page }) => {
+  const ap = appian(page);
+  await ap.goToSite('expenses');
+  await ap.startAction('New request');
+  await ap.fillField('Title', 'Hotel');
+  await ap.clickButton('Submit');
+  // The fake site takes 800 ms to save; right after clickButton the row must already be there.
+  await expect(page.getByRole('cell', { name: 'Hotel' })).toBeVisible({ timeout: 100 });
+});
+
+test('exact names: "Submit" never clicks "Submit later"', async ({ page }) => {
+  const ap = appian(page);
+  await ap.goToSite('expenses');
+  await ap.startAction('New request');
+  await ap.clickButton('Submit');
+  expect(await page.title()).not.toBe('WRONG BUTTON');
+});
+
+test('goToSite switches to the named page', async ({ page }) => {
+  const ap = appian(page);
+  await ap.goToSite('expenses', 'Reports');
+  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
+});
+
+test('a missing label gives one clear error listing what is on screen', async ({ page }) => {
+  const ap = appian(page);
+  await ap.goToSite('expenses');
+  await ap.startAction('New request');
+  const error = await ap.fillField('Titel', 'typo').catch((e) => e);
+  expect(error).toBeInstanceOf(AppianNotFoundError);
+  expect(error.message).toContain('Could not find a field labelled "Titel"');
+  expect(error.message).toContain('- Title');
+  expect(error.message).toContain('- Amount');
+  expect(error.message).toContain('- Category');
+});
+
+test('a missing dropdown option lists the options that exist', async ({ page }) => {
+  const ap = appian(page);
+  await ap.goToSite('expenses');
+  await ap.startAction('New request');
+  const error = await ap.selectDropdown('Category', 'Fuel').catch((e) => e);
+  expect(error.message).toContain('"Fuel"');
+  expect(error.message).toContain('- Meals');
+  expect(error.message).toContain('- Supplies');
+});
+
+test('login signs in and lands on the site', async ({ page }) => {
+  await login(page, { username: 'tester', password: 'secret' });
+  await expect(page).toHaveURL(/\/suite\/sites\/expenses/);
+  await appian(page).expectText('Taxi to airport');
+});
+
+test('login without credentials explains what to set', async ({ page }) => {
+  const error = await login(page, { username: '', password: '' }).catch((e) => e);
+  expect(error.message).toContain('APPIAN_USER');
+});

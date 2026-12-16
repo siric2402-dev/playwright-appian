@@ -1,0 +1,44 @@
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch: {}
+
+jobs:
+  # Tests the library against the fake Appian page. Needs no Appian account,
+  # so it is safe to run on every push.
+  library:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+  # Runs the example against a real Appian site. Manual only, until Appian
+  # confirms automated tests are allowed on Community Edition.
+  appian:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:appian
+        env:
+          APPIAN_URL: ${{ secrets.APPIAN_URL }}
+          APPIAN_USER: ${{ secrets.APPIAN_USER }}
+          APPIAN_PASSWORD: ${{ secrets.APPIAN_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report/

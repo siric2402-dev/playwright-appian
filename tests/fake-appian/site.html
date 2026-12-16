@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Expenses</title>
+<!-- A small imitation of an Appian site, used only to test the library.
+     It copies the patterns that matter: labels linked by aria-labelledby,
+     a custom dropdown with role=combobox/option, aria-busy while saving. -->
+<style>
+  body { font-family: sans-serif; margin: 2rem; }
+  [hidden] { display: none !important; }
+  .field { margin: 1rem 0; }
+  [role=listbox] { border: 1px solid #ccc; padding: 4px; max-width: 200px; }
+  [role=option] { padding: 4px; cursor: pointer; }
+</style>
+</head>
+<body>
+<nav role="tablist">
+  <span role="tab" aria-selected="true" tabindex="0" id="tab-requests">Requests</span>
+  <span role="tab" aria-selected="false" tabindex="-1" id="tab-reports">Reports</span>
+</nav>
+
+<main id="page-requests">
+  <h1>Requests</h1>
+  <button type="button" id="new">New request</button>
+  <table><tbody id="rows"><tr><td>Taxi to airport</td><td>32.00</td></tr></tbody></table>
+</main>
+<main id="page-reports" hidden><h1>Reports</h1></main>
+
+<section id="form" hidden aria-busy="false">
+  <h2>New request</h2>
+  <div class="field">
+    <span id="lbl-title">Title</span>
+    <input id="f-title" type="text" aria-labelledby="lbl-title">
+  </div>
+  <div class="field">
+    <span id="lbl-amount">Amount</span>
+    <input id="f-amount" type="text" inputmode="decimal" aria-labelledby="lbl-amount">
+  </div>
+  <div class="field">
+    <span id="lbl-cat">Category</span>
+    <div id="f-cat" role="combobox" tabindex="0" aria-labelledby="lbl-cat" aria-expanded="false" aria-controls="cat-list">--- Select a Value ---</div>
+    <div role="listbox" id="cat-list" hidden>
+      <div role="option">Meals</div>
+      <div role="option">Travel</div>
+      <div role="option">Supplies</div>
+    </div>
+  </div>
+  <button type="button" id="later">Submit later</button>
+  <button type="button" id="submit">Submit</button>
+</section>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const show = (tab) => {
+    for (const name of ['requests', 'reports']) {
+      $('page-' + name).hidden = name !== tab;
+      $('tab-' + name).setAttribute('aria-selected', String(name === tab));
+    }
+  };
+  $('tab-requests').onclick = () => show('requests');
+  $('tab-reports').onclick = () => show('reports');
+  $('new').onclick = () => { $('form').hidden = false; };
+  $('f-cat').onclick = () => {
+    const list = $('cat-list');
+    list.hidden = !list.hidden;
+    $('f-cat').setAttribute('aria-expanded', String(!list.hidden));
+  };
+  for (const opt of document.querySelectorAll('[role=option]')) {
+    opt.onclick = () => { $('f-cat').textContent = opt.textContent; $('cat-list').hidden = true; };
+  }
+  $('later').onclick = () => { document.title = 'WRONG BUTTON'; };
+  $('submit').onclick = () => {
+    const form = $('form');
+    form.setAttribute('aria-busy', 'true');            // Appian shows its busy indicator
+    setTimeout(() => {
+      const row = document.createElement('tr');
+      row.innerHTML = '<td></td><td></td><td></td>';
+      row.children[0].textContent = $('f-title').value;
+      row.children[1].textContent = $('f-amount').value;
+      row.children[2].textContent = $('f-cat').textContent;
+      $('rows').appendChild(row);
+      form.setAttribute('aria-busy', 'false');
+      form.hidden = true;
+    }, 800);
+  };
+</script>
+</body>
+</html>
